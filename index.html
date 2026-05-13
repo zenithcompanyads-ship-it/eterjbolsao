@@ -11,18 +11,23 @@
 <meta property="og:description" content="Concorra a bolsas de até 100% no Ensino Fundamental, Médio e Pós-Médio Técnico. Inscrições abertas para a prova do Bolsão 2026.">
 <meta property="og:type" content="website">
 
-<!-- ESPAÇO PARA PIXELS DE RASTREAMENTO -->
-<!-- 
+<!-- Meta Pixel Code -->
 <script>
-// Meta Pixel
-!function(f,b,e,v,n,t,s){...}
-fbq('init', 'SEU_PIXEL_ID');
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '2822763818058028');
 fbq('track', 'PageView');
 </script>
-
-// Google Tag (gtag.js)
-<script async src="https://www.googletagmanager.com/gtag/js?id=AW-XXXXX"></script>
--->
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=2822763818058028&ev=PageView&noscript=1"
+/></noscript>
+<!-- End Meta Pixel Code -->
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2386,7 +2391,70 @@ document.querySelectorAll('.faq-item').forEach(item => {
   });
 });
 
-// ==== SUBMIT DOS FORMULÁRIOS ====
+// ==== SUBMIT DOS FORMULÁRIOS COM INTEGRAÇÃO GOOGLE FORMS ====
+//
+// ===========================================================
+// CONFIGURAÇÃO DO GOOGLE FORMS
+// ===========================================================
+// 1. Crie um Google Form em https://forms.google.com
+// 2. Adicione os campos: Nome, E-mail, Telefone, Nível de Ensino, Curso
+// 3. Conecte a uma planilha (botão Respostas > Vincular ao Sheets)
+// 4. Pegue a URL do form e os IDs dos campos (instruções no final)
+// 5. Substitua os valores abaixo:
+//
+const GOOGLE_FORM_CONFIG = {
+  // URL do Google Form (já com /formResponse no final)
+  formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScZMPsIV50ZxGHijGXLgAIxPJs0x5pQ70I--aqF8iwC_Zd7CA/formResponse',
+  
+  // IDs dos campos do Google Form
+  fields: {
+    nome: 'entry.205633428',
+    email: 'entry.1378328386',
+    telefone: 'entry.818988254',
+    segmento: 'entry.478339883',
+    curso: 'entry.1420690312'
+  }
+};
+
+// Mapeamento dos valores da landing para os valores cadastrados no Google Form
+// (precisam bater EXATAMENTE com as opções criadas no Forms)
+const MAPA_SEGMENTO = {
+  'fundamental': 'Ensino Fundamental',
+  'medio-tecnico': 'Ensino Médio Técnico',
+  'pos-medio': 'Pós-Médio Técnico'
+};
+
+const MAPA_CURSO = {
+  'mecanica': 'Técnico em Mecânica',
+  'automacao': 'Técnico em Automação Industrial',
+  'informatica': 'Técnico em Informática',
+  'eletrotecnica': 'Técnico em Eletrotécnica',
+  'administracao': 'Técnico em Administração',
+  'nao-aplica': 'Não se aplica (Fundamental)',
+  '': ''
+};
+
+function enviarParaGoogleForms(lead) {
+  const formData = new FormData();
+  formData.append(GOOGLE_FORM_CONFIG.fields.nome, lead.nome);
+  formData.append(GOOGLE_FORM_CONFIG.fields.email, lead.email);
+  formData.append(GOOGLE_FORM_CONFIG.fields.telefone, lead.telefone);
+  
+  // Traduz os valores para o formato esperado pelo Google Forms
+  const segmentoTexto = MAPA_SEGMENTO[lead.segmento] || lead.segmento;
+  const cursoTexto = MAPA_CURSO[lead.curso] !== undefined ? MAPA_CURSO[lead.curso] : lead.curso;
+  
+  formData.append(GOOGLE_FORM_CONFIG.fields.segmento, segmentoTexto);
+  formData.append(GOOGLE_FORM_CONFIG.fields.curso, cursoTexto);
+  
+  // Envio via fetch com modo no-cors (Google Forms aceita assim)
+  return fetch(GOOGLE_FORM_CONFIG.formUrl, {
+    method: 'POST',
+    mode: 'no-cors',
+    body: formData
+  });
+}
+
 function handleSubmit(formId, msgId) {
   const form = document.getElementById(formId);
   if (!form) return;
@@ -2394,44 +2462,61 @@ function handleSubmit(formId, msgId) {
   form.addEventListener('submit', function(e) {
     e.preventDefault();
     
+    const submitBtn = form.querySelector('.form-submit');
+    const originalText = submitBtn.innerText;
+    submitBtn.innerText = 'ENVIANDO...';
+    submitBtn.disabled = true;
+    
     const data = new FormData(form);
     const lead = {
       nome: data.get('nome'),
       email: data.get('email'),
       telefone: data.get('telefone'),
       segmento: data.get('segmento'),
-      curso: data.get('curso'),
+      curso: data.get('curso') || 'Não informado',
       origem: 'landing-page-bolsao-eterj-2026',
       timestamp: new Date().toISOString()
     };
     
-    console.log('LEAD CAPTURADO:', lead);
-    
-    if (typeof fbq !== 'undefined') {
-      fbq('track', 'Lead', {
-        content_name: 'Bolsão ETERJ 2026 ' + lead.segmento,
-        content_category: lead.curso,
-        value: 0.00,
-        currency: 'BRL'
+    // Envio para Google Forms
+    enviarParaGoogleForms(lead)
+      .then(() => {
+        console.log('Lead enviado para Google Forms:', lead);
+      })
+      .catch(err => {
+        console.error('Erro no envio (modo no-cors não retorna resposta, isso é normal):', err);
+      })
+      .finally(() => {
+        // Disparo de eventos de conversão
+        if (typeof fbq !== 'undefined') {
+          fbq('track', 'Lead', {
+            content_name: 'Bolsão ETERJ 2026 ' + lead.segmento,
+            content_category: lead.curso,
+            value: 0.00,
+            currency: 'BRL'
+          });
+        }
+        
+        if (typeof gtag !== 'undefined') {
+          gtag('event', 'conversion', {
+            'send_to': 'AW-XXXXX/YYYYY',
+            'value': 1.0,
+            'currency': 'BRL'
+          });
+        }
+        
+        // Feedback para o usuário
+        const msg = document.getElementById(msgId);
+        if (msg) {
+          msg.classList.add('active');
+          form.style.display = 'none';
+        } else {
+          alert('Inscrição enviada com sucesso! Entraremos em contato em até 24h.');
+          form.reset();
+          submitBtn.innerText = originalText;
+          submitBtn.disabled = false;
+        }
       });
-    }
-    
-    if (typeof gtag !== 'undefined') {
-      gtag('event', 'conversion', {
-        'send_to': 'AW-XXXXX/YYYYY',
-        'value': 1.0,
-        'currency': 'BRL'
-      });
-    }
-    
-    const msg = document.getElementById(msgId);
-    if (msg) {
-      msg.classList.add('active');
-      form.style.display = 'none';
-    } else {
-      alert('Inscrição enviada com sucesso! Entraremos em contato em até 24h.');
-      form.reset();
-    }
   });
 }
 
